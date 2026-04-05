@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  mobile    String
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownedRooms   Room[]       @relation("RoomOwner")
+  roomAccess   RoomAccess[]
+  otpRequests  OtpRequest[]
+
+  @@map("users")
+}
+
+model Room {
+  code        String   @id
+  name        String
+  description String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner       User         @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  access      RoomAccess[]
+  members     Member[]
+  expenses    Expense[]
+  settlements Settlement[]
+  notes       WhiteboardNote[]
+
+  @@map("rooms")
+}
+
+model RoomAccess {
+  id        String   @id @default(uuid())
+  roomCode  String
+  userId    String
+  joinedAt  DateTime @default(now())
+
+  room Room @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomCode, userId])
+  @@map("room_access")
+}
+
+model Member {
+  id        String   @id @default(uuid())
+  roomCode  String
+  name      String
+  color     String
+  createdAt DateTime @default(now())
+
+  room        Room          @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+  paidExpenses Expense[]    @relation("ExpensePaidBy")
+  expenseSplits ExpenseSplit[]
+  settlementsFrom Settlement[] @relation("SettlementFrom")
+  settlementsTo   Settlement[] @relation("SettlementTo")
+
+  @@map("members")
+}
+
+model Expense {
+  id        String   @id @default(uuid())
+  roomCode  String
+  amount    Float
+  paidById  String
+  category  String
+  notes     String?
+  date      String
+  createdAt DateTime @default(now())
+
+  room   Room           @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+  paidBy Member         @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Cascade)
+  splits ExpenseSplit[]
+
+  @@map("expenses")
+}
+
+model ExpenseSplit {
+  id        String @id @default(uuid())
+  expenseId String
+  memberId  String
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  member  Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, memberId])
+  @@map("expense_splits")
+}
+
+model Settlement {
+  id       String   @id @default(uuid())
+  roomCode String
+  fromId   String
+  toId     String
+  amount   Float
+  date     DateTime @default(now())
+
+  room Room   @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+  from Member @relation("SettlementFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   Member @relation("SettlementTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@map("settlements")
+}
+
+model WhiteboardNote {
+  id         String   @id @default(uuid())
+  roomCode   String
+  content    String   @db.Text
+  color      String
+  authorName String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  room Room @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+
+  @@map("whiteboard_notes")
+}
+
+model PlatformConfig {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_config")
+}
+
+model OtpRequest {
+  id        String   @id @default(uuid())
+  userId    String
+  otp       String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("otp_requests")
+}
