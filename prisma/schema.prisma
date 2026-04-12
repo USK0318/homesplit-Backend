@@ -3,12 +3,12 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id        String   @id @default(uuid())
+  id        String   @id @default(uuid()) @map("_id")
   name      String
   email     String   @unique
   mobile    String
@@ -24,14 +24,14 @@ model User {
 }
 
 model Room {
-  code        String   @id
+  code        String   @id @map("_id")
   name        String
   description String?
   ownerId     String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  owner       User         @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  owner       User             @relation("RoomOwner", fields: [ownerId], references: [id])
   access      RoomAccess[]
   members     Member[]
   expenses    Expense[]
@@ -42,27 +42,27 @@ model Room {
 }
 
 model RoomAccess {
-  id        String   @id @default(uuid())
+  id        String   @id @default(uuid()) @map("_id")
   roomCode  String
   userId    String
   joinedAt  DateTime @default(now())
 
-  room Room @relation(fields: [roomCode], references: [code], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomCode], references: [code])
+  user User @relation(fields: [userId], references: [id])
 
   @@unique([roomCode, userId])
   @@map("room_access")
 }
 
 model Member {
-  id        String   @id @default(uuid())
+  id        String   @id @default(uuid()) @map("_id")
   roomCode  String
   name      String
   color     String
   createdAt DateTime @default(now())
 
-  room        Room          @relation(fields: [roomCode], references: [code], onDelete: Cascade)
-  paidExpenses Expense[]    @relation("ExpensePaidBy")
+  room          Room           @relation(fields: [roomCode], references: [code])
+  paidExpenses  Expense[]      @relation("ExpensePaidBy")
   expenseSplits ExpenseSplit[]
   settlementsFrom Settlement[] @relation("SettlementFrom")
   settlementsTo   Settlement[] @relation("SettlementTo")
@@ -71,7 +71,7 @@ model Member {
 }
 
 model Expense {
-  id        String   @id @default(uuid())
+  id        String   @id @default(uuid()) @map("_id")
   roomCode  String
   amount    Float
   paidById  String
@@ -80,56 +80,56 @@ model Expense {
   date      String
   createdAt DateTime @default(now())
 
-  room   Room           @relation(fields: [roomCode], references: [code], onDelete: Cascade)
-  paidBy Member         @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Cascade)
+  room   Room           @relation(fields: [roomCode], references: [code])
+  paidBy Member         @relation("ExpensePaidBy", fields: [paidById], references: [id])
   splits ExpenseSplit[]
 
   @@map("expenses")
 }
 
 model ExpenseSplit {
-  id        String @id @default(uuid())
+  id        String @id @default(uuid()) @map("_id")
   expenseId String
   memberId  String
 
-  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
-  member  Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  expense Expense @relation(fields: [expenseId], references: [id])
+  member  Member  @relation(fields: [memberId], references: [id])
 
   @@unique([expenseId, memberId])
   @@map("expense_splits")
 }
 
 model Settlement {
-  id       String   @id @default(uuid())
+  id       String   @id @default(uuid()) @map("_id")
   roomCode String
   fromId   String
   toId     String
   amount   Float
   date     DateTime @default(now())
 
-  room Room   @relation(fields: [roomCode], references: [code], onDelete: Cascade)
-  from Member @relation("SettlementFrom", fields: [fromId], references: [id], onDelete: Cascade)
-  to   Member @relation("SettlementTo", fields: [toId], references: [id], onDelete: Cascade)
+  room Room   @relation(fields: [roomCode], references: [code])
+  from Member @relation("SettlementFrom", fields: [fromId], references: [id])
+  to   Member @relation("SettlementTo", fields: [toId], references: [id])
 
   @@map("settlements")
 }
 
 model WhiteboardNote {
-  id         String   @id @default(uuid())
+  id         String   @id @default(uuid()) @map("_id")
   roomCode   String
-  content    String   @db.Text
+  content    String
   color      String
   authorName String
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  room Room @relation(fields: [roomCode], references: [code], onDelete: Cascade)
+  room Room @relation(fields: [roomCode], references: [code])
 
   @@map("whiteboard_notes")
 }
 
 model PlatformConfig {
-  key       String   @id
+  key       String   @id @map("_id")
   value     String
   updatedAt DateTime @updatedAt
 
@@ -137,14 +137,14 @@ model PlatformConfig {
 }
 
 model OtpRequest {
-  id        String   @id @default(uuid())
+  id        String   @id @default(uuid()) @map("_id")
   userId    String
   otp       String
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
 
   @@map("otp_requests")
 }

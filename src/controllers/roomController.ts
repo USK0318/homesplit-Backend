@@ -131,6 +131,15 @@ export const joinRoom = async (req: AuthRequest, res: Response): Promise<void> =
       return;
     }
 
+    // Enforce max rooms per user limit
+    const limitRow = await prisma.platformConfig.findUnique({ where: { key: 'maxRoomsPerUser' } });
+    const maxRooms = limitRow ? Number(limitRow.value) : 10;
+    const existingRoomCount = await prisma.roomAccess.count({ where: { userId } });
+    if (existingRoomCount >= maxRooms) {
+      res.status(403).json({ error: `You can only be in up to ${maxRooms} rooms.` });
+      return;
+    }
+
     await prisma.roomAccess.create({
       data: { roomCode: room.code, userId },
     });
