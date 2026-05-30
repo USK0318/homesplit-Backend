@@ -1,6 +1,4 @@
-import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { AuthRequest } from '../middleware/auth';
+const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
@@ -15,17 +13,17 @@ const MEMBER_COLORS = [
   'hsl(60, 80%, 50%)',
 ];
 
-async function checkRoomAccess(roomCode: string, userId: string): Promise<boolean> {
+async function checkRoomAccess(roomCode, userId) {
   const access = await prisma.roomAccess.findUnique({
     where: { roomCode_userId: { roomCode, userId } },
   });
   return !!access;
 }
 
-export const getMembers = async (req: AuthRequest, res: Response): Promise<void> => {
+const getMembers = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -44,25 +42,24 @@ export const getMembers = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-export const addMember = async (req: AuthRequest, res: Response): Promise<void> => {
+const addMember = async (req, res) => {
   try {
-    const code = req.params.code as string;
+    const code = req.params.code;
     const { name } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
       return;
     }
 
-    if (!name || !(name as string).trim()) {
+    if (!name || !name.trim()) {
       res.status(400).json({ error: 'Member name is required' });
       return;
     }
 
     const existingCount = await prisma.member.count({ where: { roomCode: code } });
 
-    // Enforce max members per room limit
     const limitRow = await prisma.platformConfig.findUnique({ where: { key: 'maxMembersPerRoom' } });
     const maxMembers = limitRow ? Number(limitRow.value) : 20;
     if (existingCount >= maxMembers) {
@@ -75,7 +72,7 @@ export const addMember = async (req: AuthRequest, res: Response): Promise<void> 
     const member = await prisma.member.create({
       data: {
         roomCode: code,
-        name: (name as string).trim(),
+        name: name.trim(),
         color,
       },
     });
@@ -87,11 +84,11 @@ export const addMember = async (req: AuthRequest, res: Response): Promise<void> 
   }
 };
 
-export const removeMember = async (req: AuthRequest, res: Response): Promise<void> => {
+const removeMember = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const memberId = req.params.memberId as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const memberId = req.params.memberId;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -115,3 +112,5 @@ export const removeMember = async (req: AuthRequest, res: Response): Promise<voi
     res.status(500).json({ error: 'Failed to remove member' });
   }
 };
+
+module.exports = { getMembers, addMember, removeMember };

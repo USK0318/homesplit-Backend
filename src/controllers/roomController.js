@@ -1,10 +1,8 @@
-import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { AuthRequest } from '../middleware/auth';
+const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
-function generateRoomCode(): string {
+function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
   for (let i = 0; i < 8; i++) {
@@ -13,17 +11,16 @@ function generateRoomCode(): string {
   return code;
 }
 
-export const createRoom = async (req: AuthRequest, res: Response): Promise<void> => {
+const createRoom = async (req, res) => {
   try {
     const { name, description } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!name) {
       res.status(400).json({ error: 'Room name is required' });
       return;
     }
 
-    // Enforce max rooms per user limit
     const limitRow = await prisma.platformConfig.findUnique({ where: { key: 'maxRoomsPerUser' } });
     const maxRooms = limitRow ? Number(limitRow.value) : 10;
     const existingRoomCount = await prisma.roomAccess.count({ where: { userId } });
@@ -43,7 +40,7 @@ export const createRoom = async (req: AuthRequest, res: Response): Promise<void>
       data: {
         code,
         name,
-        description: (description as string) || '',
+        description: description || '',
         ownerId: userId,
         access: { create: { userId } },
       },
@@ -56,9 +53,9 @@ export const createRoom = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-export const getUserRooms = async (req: AuthRequest, res: Response): Promise<void> => {
+const getUserRooms = async (req, res) => {
   try {
-    const userId = req.userId!;
+    const userId = req.userId;
 
     const access = await prisma.roomAccess.findMany({
       where: { userId },
@@ -78,10 +75,10 @@ export const getUserRooms = async (req: AuthRequest, res: Response): Promise<voi
   }
 };
 
-export const getRoom = async (req: AuthRequest, res: Response): Promise<void> => {
+const getRoom = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     const access = await prisma.roomAccess.findUnique({
       where: { roomCode_userId: { roomCode: code, userId } },
@@ -105,17 +102,17 @@ export const getRoom = async (req: AuthRequest, res: Response): Promise<void> =>
   }
 };
 
-export const joinRoom = async (req: AuthRequest, res: Response): Promise<void> => {
+const joinRoom = async (req, res) => {
   try {
     const { code } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!code) {
       res.status(400).json({ error: 'Room code is required' });
       return;
     }
 
-    const roomCode = (code as string).toUpperCase();
+    const roomCode = code.toUpperCase();
     const room = await prisma.room.findUnique({ where: { code: roomCode } });
     if (!room) {
       res.status(404).json({ error: 'Room not found. Check the invite code.' });
@@ -131,7 +128,6 @@ export const joinRoom = async (req: AuthRequest, res: Response): Promise<void> =
       return;
     }
 
-    // Enforce max rooms per user limit
     const limitRow = await prisma.platformConfig.findUnique({ where: { key: 'maxRoomsPerUser' } });
     const maxRooms = limitRow ? Number(limitRow.value) : 10;
     const existingRoomCount = await prisma.roomAccess.count({ where: { userId } });
@@ -156,10 +152,10 @@ export const joinRoom = async (req: AuthRequest, res: Response): Promise<void> =
   }
 };
 
-export const leaveRoom = async (req: AuthRequest, res: Response): Promise<void> => {
+const leaveRoom = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     const room = await prisma.room.findUnique({ where: { code } });
     if (!room) {
@@ -183,10 +179,10 @@ export const leaveRoom = async (req: AuthRequest, res: Response): Promise<void> 
   }
 };
 
-export const deleteRoom = async (req: AuthRequest, res: Response): Promise<void> => {
+const deleteRoom = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     const room = await prisma.room.findUnique({ where: { code } });
     if (!room) {
@@ -207,3 +203,5 @@ export const deleteRoom = async (req: AuthRequest, res: Response): Promise<void>
     res.status(500).json({ error: 'Failed to delete room' });
   }
 };
+
+module.exports = { createRoom, getUserRooms, getRoom, joinRoom, leaveRoom, deleteRoom };

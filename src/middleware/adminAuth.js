@@ -1,11 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
+const jwt = require('jsonwebtoken');
 
-export interface AdminRequest extends Request {
-  isAdmin?: boolean;
-}
-
-export const authenticateAdmin = (req: AdminRequest, res: Response, next: NextFunction): void => {
+const authenticateAdmin = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Unauthorized' });
@@ -14,7 +9,7 @@ export const authenticateAdmin = (req: AdminRequest, res: Response, next: NextFu
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret') as { isAdmin?: boolean };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret');
     if (!decoded.isAdmin) {
       res.status(403).json({ error: 'Forbidden: Admin access required' });
       return;
@@ -25,3 +20,5 @@ export const authenticateAdmin = (req: AdminRequest, res: Response, next: NextFu
     res.status(401).json({ error: 'Unauthorized: Invalid or expired token' });
   }
 };
+
+module.exports = { authenticateAdmin };

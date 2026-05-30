@@ -1,20 +1,18 @@
-import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { AuthRequest } from '../middleware/auth';
+const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
-async function checkRoomAccess(roomCode: string, userId: string): Promise<boolean> {
+async function checkRoomAccess(roomCode, userId) {
   const access = await prisma.roomAccess.findUnique({
     where: { roomCode_userId: { roomCode, userId } },
   });
   return !!access;
 }
 
-export const getNotes = async (req: AuthRequest, res: Response): Promise<void> => {
+const getNotes = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -33,11 +31,11 @@ export const getNotes = async (req: AuthRequest, res: Response): Promise<void> =
   }
 };
 
-export const addNote = async (req: AuthRequest, res: Response): Promise<void> => {
+const addNote = async (req, res) => {
   try {
-    const code = req.params.code as string;
+    const code = req.params.code;
     const { content, color, authorName } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -52,9 +50,9 @@ export const addNote = async (req: AuthRequest, res: Response): Promise<void> =>
     const note = await prisma.whiteboardNote.create({
       data: {
         roomCode: code,
-        content: (content as string).trim(),
-        color: (color as string) || 'yellow',
-        authorName: authorName as string,
+        content: content.trim(),
+        color: color || 'yellow',
+        authorName,
       },
     });
 
@@ -65,12 +63,12 @@ export const addNote = async (req: AuthRequest, res: Response): Promise<void> =>
   }
 };
 
-export const updateNote = async (req: AuthRequest, res: Response): Promise<void> => {
+const updateNote = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const noteId = req.params.noteId as string;
+    const code = req.params.code;
+    const noteId = req.params.noteId;
     const { content } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -93,7 +91,7 @@ export const updateNote = async (req: AuthRequest, res: Response): Promise<void>
 
     const updated = await prisma.whiteboardNote.update({
       where: { id: noteId },
-      data: { content: (content as string).trim() },
+      data: { content: content.trim() },
     });
 
     res.json({ note: updated });
@@ -103,11 +101,11 @@ export const updateNote = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-export const deleteNote = async (req: AuthRequest, res: Response): Promise<void> => {
+const deleteNote = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const noteId = req.params.noteId as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const noteId = req.params.noteId;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -131,3 +129,5 @@ export const deleteNote = async (req: AuthRequest, res: Response): Promise<void>
     res.status(500).json({ error: 'Failed to delete note' });
   }
 };
+
+module.exports = { getNotes, addNote, updateNote, deleteNote };

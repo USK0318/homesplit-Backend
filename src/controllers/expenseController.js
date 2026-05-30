@@ -1,22 +1,15 @@
-import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { AuthRequest } from '../middleware/auth';
+const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
-async function checkRoomAccess(roomCode: string, userId: string): Promise<boolean> {
+async function checkRoomAccess(roomCode, userId) {
   const access = await prisma.roomAccess.findUnique({
     where: { roomCode_userId: { roomCode, userId } },
   });
   return !!access;
 }
 
-function formatExpense(e: {
-  id: string; roomCode: string; amount: number; paidById: string; category: string;
-  notes: string | null; date: string; createdAt: Date;
-  paidBy: { id: string; name: string; color: string };
-  splits: Array<{ memberId: string; member: { id: string; name: string; color: string } }>;
-}) {
+function formatExpense(e) {
   return {
     id: e.id,
     amount: e.amount,
@@ -31,10 +24,10 @@ function formatExpense(e: {
   };
 }
 
-export const getExpenses = async (req: AuthRequest, res: Response): Promise<void> => {
+const getExpenses = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -57,11 +50,11 @@ export const getExpenses = async (req: AuthRequest, res: Response): Promise<void
   }
 };
 
-export const addExpense = async (req: AuthRequest, res: Response): Promise<void> => {
+const addExpense = async (req, res) => {
   try {
-    const code = req.params.code as string;
+    const code = req.params.code;
     const { amount, paidBy, splitAmong, category, notes, date } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -78,11 +71,8 @@ export const addExpense = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    const paidByStr = paidBy as string;
-    const splitAmongArr = splitAmong as string[];
-
     const paidByMember = await prisma.member.findFirst({
-      where: { id: paidByStr, roomCode: code },
+      where: { id: paidBy, roomCode: code },
     });
     if (!paidByMember) {
       res.status(400).json({ error: 'Invalid paidBy member' });
@@ -90,9 +80,9 @@ export const addExpense = async (req: AuthRequest, res: Response): Promise<void>
     }
 
     const splitMembers = await prisma.member.findMany({
-      where: { id: { in: splitAmongArr }, roomCode: code },
+      where: { id: { in: splitAmong }, roomCode: code },
     });
-    if (splitMembers.length !== splitAmongArr.length) {
+    if (splitMembers.length !== splitAmong.length) {
       res.status(400).json({ error: 'One or more splitAmong members are invalid' });
       return;
     }
@@ -101,12 +91,12 @@ export const addExpense = async (req: AuthRequest, res: Response): Promise<void>
       data: {
         roomCode: code,
         amount: parseFloat(amount),
-        paidById: paidByStr,
-        category: category as string,
-        notes: (notes as string) || '',
-        date: date as string,
+        paidById: paidBy,
+        category,
+        notes: notes || '',
+        date,
         splits: {
-          create: splitAmongArr.map((memberId: string) => ({ memberId })),
+          create: splitAmong.map((memberId) => ({ memberId })),
         },
       },
       include: {
@@ -122,11 +112,11 @@ export const addExpense = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-export const deleteExpense = async (req: AuthRequest, res: Response): Promise<void> => {
+const deleteExpense = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const expenseId = req.params.expenseId as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const expenseId = req.params.expenseId;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -150,3 +140,5 @@ export const deleteExpense = async (req: AuthRequest, res: Response): Promise<vo
     res.status(500).json({ error: 'Failed to delete expense' });
   }
 };
+
+module.exports = { getExpenses, addExpense, deleteExpense };

@@ -1,6 +1,6 @@
-import { Router } from 'express';
-import { authenticateAdmin } from '../middleware/adminAuth';
-import {
+const { Router } = require('express');
+const { authenticateAdmin } = require('../middleware/adminAuth');
+const {
   adminLogin, getStats,
   getAllUsers, getUserDetail, deleteUser,
   getAllRooms, getRoomDetail, adminDeleteRoom,
@@ -9,14 +9,12 @@ import {
   getAllNotes, adminDeleteNote,
   getAllSettlements,
   getSettings, updateSettings,
-} from '../controllers/adminController';
+} = require('../controllers/adminController');
 
 const router = Router();
 
-// Public admin login
 router.post('/login', adminLogin);
 
-// All routes below require admin JWT
 router.use(authenticateAdmin);
 
 router.get('/stats', getStats);
@@ -43,4 +41,4 @@ router.get('/settlements', getAllSettlements);
 router.get('/settings', getSettings);
 router.put('/settings', updateSettings);
 
-export default router;
+module.exports = router;

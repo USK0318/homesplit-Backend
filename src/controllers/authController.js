@@ -1,22 +1,21 @@
-import { Request, Response } from 'express';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
-import nodemailer from 'nodemailer';
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { PrismaClient } = require('@prisma/client');
+const nodemailer = require('nodemailer');
 
 const prisma = new PrismaClient();
 
-function generateOTP(): string {
+function generateOTP() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-function generateToken(userId: string, email: string): string {
+function generateToken(userId, email) {
   const secret = process.env.JWT_SECRET || 'fallback-secret';
   return jwt.sign({ userId, email }, secret, { expiresIn: '7d' });
 }
 
-async function sendOTPEmail(email: string, otp: string, name: string): Promise<void> {
-  if (!process.env.SMTP_USER) return; // Skip email if not configured
+async function sendOTPEmail(email, otp, name) {
+  if (!process.env.SMTP_USER) return;
 
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
@@ -47,7 +46,7 @@ async function sendOTPEmail(email: string, otp: string, name: string): Promise<v
   });
 }
 
-export const signup = async (req: Request, res: Response): Promise<void> => {
+const signup = async (req, res) => {
   try {
     const { name, email, mobile, password } = req.body;
 
@@ -89,7 +88,7 @@ export const signup = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const login = async (req: Request, res: Response): Promise<void> => {
+const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -122,7 +121,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const requestOTP = async (req: Request, res: Response): Promise<void> => {
+const requestOTP = async (req, res) => {
   try {
     const { email } = req.body;
 
@@ -133,36 +132,32 @@ export const requestOTP = async (req: Request, res: Response): Promise<void> => 
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
-      // Don't reveal if email exists
       res.json({ message: 'If that email is registered, you will receive an OTP' });
       return;
     }
 
-    // Invalidate previous OTPs
     await prisma.otpRequest.updateMany({
       where: { userId: user.id, used: false },
       data: { used: true },
     });
 
     const otp = generateOTP();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await prisma.otpRequest.create({
       data: { userId: user.id, otp, expiresAt },
     });
 
-    // Try to send email, but don't fail if email not configured
     try {
       await sendOTPEmail(email, otp, user.name);
     } catch (emailErr) {
       console.warn('Email sending failed (SMTP not configured?):', emailErr);
     }
 
-    const response: Record<string, unknown> = {
+    const response = {
       message: 'OTP sent successfully',
     };
 
-    // In development mode, return OTP in response (like the original app)
     if (process.env.NODE_ENV !== 'production') {
       response.otp = otp;
     }
@@ -174,7 +169,7 @@ export const requestOTP = async (req: Request, res: Response): Promise<void> => 
   }
 };
 
-export const verifyOTP = async (req: Request, res: Response): Promise<void> => {
+const verifyOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
@@ -211,7 +206,7 @@ export const verifyOTP = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+const resetPassword = async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
 
@@ -266,7 +261,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-export const getMe = async (req: Request & { userId?: string }, res: Response): Promise<void> => {
+const getMe = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.userId },
@@ -284,3 +279,5 @@ export const getMe = async (req: Request & { userId?: string }, res: Response): 
     res.status(500).json({ error: 'Failed to get user' });
   }
 };
+
+module.exports = { signup, login, requestOTP, verifyOTP, resetPassword, getMe };

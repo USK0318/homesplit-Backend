@@ -1,12 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
+const jwt = require('jsonwebtoken');
 
-export interface AuthRequest extends Request {
-  userId?: string;
-  userEmail?: string;
-}
-
-export const authenticate = (req: AuthRequest, res: Response, next: NextFunction): void => {
+const authenticate = (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -17,10 +11,7 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret') as {
-      userId: string;
-      email: string;
-    };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret');
     req.userId = decoded.userId;
     req.userEmail = decoded.email;
     next();
@@ -28,3 +19,5 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
     res.status(401).json({ error: 'Unauthorized: Invalid or expired token' });
   }
 };
+
+module.exports = { authenticate };

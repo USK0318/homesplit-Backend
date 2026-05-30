@@ -1,11 +1,9 @@
-import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-import jwt from 'jsonwebtoken';
+const { PrismaClient } = require('@prisma/client');
+const jwt = require('jsonwebtoken');
 
 const prisma = new PrismaClient();
 
-/* ── Admin Login ─────────────────────────────────────────── */
-export const adminLogin = async (req: Request, res: Response): Promise<void> => {
+const adminLogin = async (req, res) => {
   const { email, password } = req.body;
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@splitease.com';
   const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@123';
@@ -27,8 +25,7 @@ export const adminLogin = async (req: Request, res: Response): Promise<void> => 
   res.json({ token, admin: { email: adminEmail, name: 'Admin' } });
 };
 
-/* ── Dashboard Stats ─────────────────────────────────────── */
-export const getStats = async (_req: Request, res: Response): Promise<void> => {
+const getStats = async (_req, res) => {
   try {
     const [totalUsers, totalRooms, totalMembers, totalExpenses, totalSettlements, totalNotes, expenseSum, recentUsers, recentRooms] = await Promise.all([
       prisma.user.count(),
@@ -77,8 +74,7 @@ export const getStats = async (_req: Request, res: Response): Promise<void> => {
   }
 };
 
-/* ── Users ───────────────────────────────────────────────── */
-export const getAllUsers = async (req: Request, res: Response): Promise<void> => {
+const getAllUsers = async (req, res) => {
   try {
     const search = req.query.search ? String(req.query.search) : '';
     const users = await prisma.user.findMany({
@@ -98,9 +94,9 @@ export const getAllUsers = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
-export const deleteUser = async (req: Request, res: Response): Promise<void> => {
+const deleteUser = async (req, res) => {
   try {
-    const id = req.params.id as string;
+    const id = req.params.id;
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) { res.status(404).json({ error: 'User not found' }); return; }
     await prisma.user.delete({ where: { id } });
@@ -111,8 +107,7 @@ export const deleteUser = async (req: Request, res: Response): Promise<void> => 
   }
 };
 
-/* ── Rooms ───────────────────────────────────────────────── */
-export const getAllRooms = async (req: Request, res: Response): Promise<void> => {
+const getAllRooms = async (req, res) => {
   try {
     const search = req.query.search ? String(req.query.search) : '';
     const rooms = await prisma.room.findMany({
@@ -130,9 +125,9 @@ export const getAllRooms = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
-export const getRoomDetail = async (req: Request, res: Response): Promise<void> => {
+const getRoomDetail = async (req, res) => {
   try {
-    const code = req.params.code as string;
+    const code = req.params.code;
     const [room, members, expenses, settlements, notes] = await Promise.all([
       prisma.room.findUnique({ where: { code }, include: { owner: { select: { id: true, name: true, email: true } } } }),
       prisma.member.findMany({ where: { roomCode: code }, orderBy: { createdAt: 'asc' } }),
@@ -170,9 +165,9 @@ export const getRoomDetail = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-export const adminDeleteRoom = async (req: Request, res: Response): Promise<void> => {
+const adminDeleteRoom = async (req, res) => {
   try {
-    const code = req.params.code as string;
+    const code = req.params.code;
     const room = await prisma.room.findUnique({ where: { code } });
     if (!room) { res.status(404).json({ error: 'Room not found' }); return; }
     await prisma.room.delete({ where: { code } });
@@ -183,8 +178,7 @@ export const adminDeleteRoom = async (req: Request, res: Response): Promise<void
   }
 };
 
-/* ── Expenses ────────────────────────────────────────────── */
-export const getAllExpenses = async (req: Request, res: Response): Promise<void> => {
+const getAllExpenses = async (req, res) => {
   try {
     const search = req.query.search ? String(req.query.search) : '';
     const expenses = await prisma.expense.findMany({
@@ -211,9 +205,9 @@ export const getAllExpenses = async (req: Request, res: Response): Promise<void>
   }
 };
 
-export const adminDeleteExpense = async (req: Request, res: Response): Promise<void> => {
+const adminDeleteExpense = async (req, res) => {
   try {
-    const id = req.params.id as string;
+    const id = req.params.id;
     const expense = await prisma.expense.findUnique({ where: { id } });
     if (!expense) { res.status(404).json({ error: 'Expense not found' }); return; }
     await prisma.expense.delete({ where: { id } });
@@ -224,8 +218,7 @@ export const adminDeleteExpense = async (req: Request, res: Response): Promise<v
   }
 };
 
-/* ── Members ─────────────────────────────────────────────── */
-export const getAllMembers = async (_req: Request, res: Response): Promise<void> => {
+const getAllMembers = async (_req, res) => {
   try {
     const members = await prisma.member.findMany({
       include: { room: { select: { code: true, name: true } } },
@@ -238,9 +231,9 @@ export const getAllMembers = async (_req: Request, res: Response): Promise<void>
   }
 };
 
-export const adminDeleteMember = async (req: Request, res: Response): Promise<void> => {
+const adminDeleteMember = async (req, res) => {
   try {
-    const id = req.params.id as string;
+    const id = req.params.id;
     const member = await prisma.member.findUnique({ where: { id } });
     if (!member) { res.status(404).json({ error: 'Member not found' }); return; }
     await prisma.member.delete({ where: { id } });
@@ -251,8 +244,7 @@ export const adminDeleteMember = async (req: Request, res: Response): Promise<vo
   }
 };
 
-/* ── Notes ───────────────────────────────────────────────── */
-export const getAllNotes = async (_req: Request, res: Response): Promise<void> => {
+const getAllNotes = async (_req, res) => {
   try {
     const notes = await prisma.whiteboardNote.findMany({
       include: { room: { select: { code: true, name: true } } },
@@ -265,9 +257,9 @@ export const getAllNotes = async (_req: Request, res: Response): Promise<void> =
   }
 };
 
-export const adminDeleteNote = async (req: Request, res: Response): Promise<void> => {
+const adminDeleteNote = async (req, res) => {
   try {
-    const id = req.params.id as string;
+    const id = req.params.id;
     const note = await prisma.whiteboardNote.findUnique({ where: { id } });
     if (!note) { res.status(404).json({ error: 'Note not found' }); return; }
     await prisma.whiteboardNote.delete({ where: { id } });
@@ -278,10 +270,9 @@ export const adminDeleteNote = async (req: Request, res: Response): Promise<void
   }
 };
 
-/* ── User Detail ─────────────────────────────────────────── */
-export const getUserDetail = async (req: Request, res: Response): Promise<void> => {
+const getUserDetail = async (req, res) => {
   try {
-    const id = req.params.id as string;
+    const id = req.params.id;
     const user = await prisma.user.findUnique({
       where: { id },
       select: { id: true, name: true, email: true, mobile: true, createdAt: true },
@@ -337,16 +328,15 @@ export const getUserDetail = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-/* ── Platform Settings ───────────────────────────────────── */
 const DEFAULT_SETTINGS = {
   maxRoomsPerUser: 10,
   maxMembersPerRoom: 20,
 };
 
-export const getSettings = async (_req: Request, res: Response): Promise<void> => {
+const getSettings = async (_req, res) => {
   try {
     const rows = await prisma.platformConfig.findMany();
-    const settings: Record<string, number> = { ...DEFAULT_SETTINGS };
+    const settings = { ...DEFAULT_SETTINGS };
     for (const row of rows) {
       settings[row.key] = Number(row.value);
     }
@@ -357,10 +347,10 @@ export const getSettings = async (_req: Request, res: Response): Promise<void> =
   }
 };
 
-export const updateSettings = async (req: Request, res: Response): Promise<void> => {
+const updateSettings = async (req, res) => {
   try {
     const { maxRoomsPerUser, maxMembersPerRoom } = req.body;
-    const updates: { key: string; value: string }[] = [];
+    const updates = [];
 
     if (maxRoomsPerUser !== undefined) updates.push({ key: 'maxRoomsPerUser', value: String(Number(maxRoomsPerUser)) });
     if (maxMembersPerRoom !== undefined) updates.push({ key: 'maxMembersPerRoom', value: String(Number(maxMembersPerRoom)) });
@@ -374,7 +364,7 @@ export const updateSettings = async (req: Request, res: Response): Promise<void>
     }
 
     const rows = await prisma.platformConfig.findMany();
-    const settings: Record<string, number> = { ...DEFAULT_SETTINGS };
+    const settings = { ...DEFAULT_SETTINGS };
     for (const row of rows) settings[row.key] = Number(row.value);
 
     res.json({ settings });
@@ -384,8 +374,7 @@ export const updateSettings = async (req: Request, res: Response): Promise<void>
   }
 };
 
-/* ── Settlements ─────────────────────────────────────────── */
-export const getAllSettlements = async (_req: Request, res: Response): Promise<void> => {
+const getAllSettlements = async (_req, res) => {
   try {
     const settlements = await prisma.settlement.findMany({
       include: { from: true, to: true, room: { select: { code: true, name: true } } },
@@ -401,4 +390,24 @@ export const getAllSettlements = async (_req: Request, res: Response): Promise<v
     console.error('Get settlements error:', err);
     res.status(500).json({ error: 'Failed to get settlements' });
   }
+};
+
+module.exports = {
+  adminLogin,
+  getStats,
+  getAllUsers,
+  deleteUser,
+  getAllRooms,
+  getRoomDetail,
+  adminDeleteRoom,
+  getAllExpenses,
+  adminDeleteExpense,
+  getAllMembers,
+  adminDeleteMember,
+  getAllNotes,
+  adminDeleteNote,
+  getUserDetail,
+  getSettings,
+  updateSettings,
+  getAllSettlements,
 };

@@ -1,20 +1,18 @@
-import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { AuthRequest } from '../middleware/auth';
+const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
-async function checkRoomAccess(roomCode: string, userId: string): Promise<boolean> {
+async function checkRoomAccess(roomCode, userId) {
   const access = await prisma.roomAccess.findUnique({
     where: { roomCode_userId: { roomCode, userId } },
   });
   return !!access;
 }
 
-export const getSettlements = async (req: AuthRequest, res: Response): Promise<void> => {
+const getSettlements = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -44,11 +42,11 @@ export const getSettlements = async (req: AuthRequest, res: Response): Promise<v
   }
 };
 
-export const addSettlement = async (req: AuthRequest, res: Response): Promise<void> => {
+const addSettlement = async (req, res) => {
   try {
-    const code = req.params.code as string;
+    const code = req.params.code;
     const { fromId, toId, amount } = req.body;
-    const userId = req.userId!;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -61,8 +59,8 @@ export const addSettlement = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     const [fromMember, toMember] = await Promise.all([
-      prisma.member.findFirst({ where: { id: fromId as string, roomCode: code } }),
-      prisma.member.findFirst({ where: { id: toId as string, roomCode: code } }),
+      prisma.member.findFirst({ where: { id: fromId, roomCode: code } }),
+      prisma.member.findFirst({ where: { id: toId, roomCode: code } }),
     ]);
 
     if (!fromMember || !toMember) {
@@ -73,8 +71,8 @@ export const addSettlement = async (req: AuthRequest, res: Response): Promise<vo
     const settlement = await prisma.settlement.create({
       data: {
         roomCode: code,
-        fromId: fromId as string,
-        toId: toId as string,
+        fromId,
+        toId,
         amount: parseFloat(amount),
       },
       include: { from: true, to: true },
@@ -97,10 +95,10 @@ export const addSettlement = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
-export const getBalances = async (req: AuthRequest, res: Response): Promise<void> => {
+const getBalances = async (req, res) => {
   try {
-    const code = req.params.code as string;
-    const userId = req.userId!;
+    const code = req.params.code;
+    const userId = req.userId;
 
     if (!(await checkRoomAccess(code, userId))) {
       res.status(403).json({ error: 'Access denied' });
@@ -116,7 +114,7 @@ export const getBalances = async (req: AuthRequest, res: Response): Promise<void
       prisma.settlement.findMany({ where: { roomCode: code } }),
     ]);
 
-    const owes: Record<string, Record<string, number>> = {};
+    const owes = {};
     members.forEach((m) => { owes[m.id] = {}; });
 
     for (const expense of expenses) {
@@ -154,3 +152,5 @@ export const getBalances = async (req: AuthRequest, res: Response): Promise<void
     res.status(500).json({ error: 'Failed to calculate balances' });
   }
 };
+
+module.exports = { getSettlements, addSettlement, getBalances };
