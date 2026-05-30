@@ -16,9 +16,9 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  ownedRooms   Room[]       @relation("RoomOwner")
-  roomAccess   RoomAccess[]
-  otpRequests  OtpRequest[]
+  ownedRooms  Room[]       @relation("RoomOwner")
+  roomAccess  RoomAccess[]
+  otpRequests OtpRequest[]
 
   @@map("users")
 }
@@ -42,10 +42,10 @@ model Room {
 }
 
 model RoomAccess {
-  id        String   @id @default(uuid()) @map("_id")
-  roomCode  String
-  userId    String
-  joinedAt  DateTime @default(now())
+  id       String   @id @default(uuid()) @map("_id")
+  roomCode String
+  userId   String
+  joinedAt DateTime @default(now())
 
   room Room @relation(fields: [roomCode], references: [code])
   user User @relation(fields: [userId], references: [id])
@@ -61,11 +61,11 @@ model Member {
   color     String
   createdAt DateTime @default(now())
 
-  room          Room           @relation(fields: [roomCode], references: [code])
-  paidExpenses  Expense[]      @relation("ExpensePaidBy")
-  expenseSplits ExpenseSplit[]
-  settlementsFrom Settlement[] @relation("SettlementFrom")
-  settlementsTo   Settlement[] @relation("SettlementTo")
+  room            Room           @relation(fields: [roomCode], references: [code])
+  paidExpenses    Expense[]      @relation("ExpensePaidBy")
+  expenseSplits   ExpenseSplit[]
+  settlementsFrom Settlement[]   @relation("SettlementFrom")
+  settlementsTo   Settlement[]   @relation("SettlementTo")
 
   @@map("members")
 }
