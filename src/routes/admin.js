@@ -7,7 +7,8 @@ const {
   getAllExpenses, adminDeleteExpense,
   getAllMembers, adminDeleteMember,
   getAllNotes, adminDeleteNote,
-  getAllSettlements,
+  getAllSettlements, adminDeleteSettlement,
+  getAllChats, adminDeleteChat,
   getSettings, updateSettings,
 } = require('../controllers/adminController');
 
@@ -37,6 +38,10 @@ router.get('/notes', getAllNotes);
 router.delete('/notes/:id', adminDeleteNote);
 
 router.get('/settlements', getAllSettlements);
+router.delete('/settlements/:id', adminDeleteSettlement);
+
+router.get('/chats', getAllChats);
+router.delete('/chats/:id', adminDeleteChat);
 
 router.get('/settings', getSettings);
 router.put('/settings', updateSettings);

@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { emitCharts } = require('../services/socket');
 
 const prisma = new PrismaClient();
 
@@ -78,6 +79,7 @@ const addMember = async (req, res) => {
     });
 
     res.status(201).json({ member });
+    emitCharts(code);
   } catch (err) {
     console.error('Add member error:', err);
     res.status(500).json({ error: 'Failed to add member' });
@@ -107,6 +109,7 @@ const removeMember = async (req, res) => {
     await prisma.member.delete({ where: { id: memberId } });
 
     res.json({ message: 'Member removed successfully' });
+    emitCharts(code);
   } catch (err) {
     console.error('Remove member error:', err);
     res.status(500).json({ error: 'Failed to remove member' });

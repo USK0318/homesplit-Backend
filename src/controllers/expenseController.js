@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { emitCharts } = require('../services/socket');
 
 const prisma = new PrismaClient();
 
@@ -106,6 +107,7 @@ const addExpense = async (req, res) => {
     });
 
     res.status(201).json({ expense: formatExpense(expense) });
+    emitCharts(code);
   } catch (err) {
     console.error('Add expense error:', err);
     res.status(500).json({ error: 'Failed to add expense' });
@@ -135,6 +137,7 @@ const deleteExpense = async (req, res) => {
     await prisma.expense.delete({ where: { id: expenseId } });
 
     res.json({ message: 'Expense deleted successfully' });
+    emitCharts(code);
   } catch (err) {
     console.error('Delete expense error:', err);
     res.status(500).json({ error: 'Failed to delete expense' });

@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { emitCharts } = require('../services/socket');
 
 const prisma = new PrismaClient();
 
@@ -89,6 +90,7 @@ const addSettlement = async (req, res) => {
         date: settlement.date.toISOString(),
       },
     });
+    emitCharts(code);
   } catch (err) {
     console.error('Add settlement error:', err);
     res.status(500).json({ error: 'Failed to add settlement' });
