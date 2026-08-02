@@ -99,8 +99,18 @@ const deleteUser = async (req, res) => {
     const id = req.params.id;
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+
+    // Fully remove every room this user owns (with all of its data), then drop
+    // their membership access, OTP requests, and finally the user record.
+    const ownedRooms = await prisma.room.findMany({ where: { ownerId: id }, select: { code: true } });
+    for (const room of ownedRooms) {
+      await purgeRoomData(room.code);
+    }
+    await prisma.roomAccess.deleteMany({ where: { userId: id } });
+    await prisma.otpRequest.deleteMany({ where: { userId: id } });
     await prisma.user.delete({ where: { id } });
-    res.json({ message: 'User deleted successfully' });
+
+    res.json({ message: 'User and all related data deleted successfully' });
   } catch (err) {
     console.error('Delete user error:', err);
     res.status(500).json({ error: 'Failed to delete user' });
@@ -165,13 +175,37 @@ const getRoomDetail = async (req, res) => {
   }
 };
 
+// MongoDB + Prisma does not enforce cascading deletes, so we must remove every
+// child record by hand (children first) to avoid leaving orphaned data behind.
+const purgeRoomData = async (code) => {
+  const messages = await prisma.chatMessage.findMany({ where: { roomCode: code }, select: { id: true } });
+  const messageIds = messages.map((m) => m.id);
+  if (messageIds.length) {
+    await prisma.messageRead.deleteMany({ where: { messageId: { in: messageIds } } });
+  }
+  await prisma.chatMessage.deleteMany({ where: { roomCode: code } });
+
+  const expenses = await prisma.expense.findMany({ where: { roomCode: code }, select: { id: true } });
+  const expenseIds = expenses.map((e) => e.id);
+  if (expenseIds.length) {
+    await prisma.expenseSplit.deleteMany({ where: { expenseId: { in: expenseIds } } });
+  }
+  await prisma.expense.deleteMany({ where: { roomCode: code } });
+
+  await prisma.settlement.deleteMany({ where: { roomCode: code } });
+  await prisma.whiteboardNote.deleteMany({ where: { roomCode: code } });
+  await prisma.member.deleteMany({ where: { roomCode: code } });
+  await prisma.roomAccess.deleteMany({ where: { roomCode: code } });
+  await prisma.room.delete({ where: { code } });
+};
+
 const adminDeleteRoom = async (req, res) => {
   try {
     const code = req.params.code;
     const room = await prisma.room.findUnique({ where: { code } });
     if (!room) { res.status(404).json({ error: 'Room not found' }); return; }
-    await prisma.room.delete({ where: { code } });
-    res.json({ message: 'Room deleted successfully' });
+    await purgeRoomData(code);
+    res.json({ message: 'Room and all related data deleted successfully' });
   } catch (err) {
     console.error('Admin delete room error:', err);
     res.status(500).json({ error: 'Failed to delete room' });
@@ -210,6 +244,7 @@ const adminDeleteExpense = async (req, res) => {
     const id = req.params.id;
     const expense = await prisma.expense.findUnique({ where: { id } });
     if (!expense) { res.status(404).json({ error: 'Expense not found' }); return; }
+    await prisma.expenseSplit.deleteMany({ where: { expenseId: id } });
     await prisma.expense.delete({ where: { id } });
     res.json({ message: 'Expense deleted' });
   } catch (err) {
@@ -236,8 +271,20 @@ const adminDeleteMember = async (req, res) => {
     const id = req.params.id;
     const member = await prisma.member.findUnique({ where: { id } });
     if (!member) { res.status(404).json({ error: 'Member not found' }); return; }
+
+    // Remove expenses paid by this member (and their splits), any splits the
+    // member participates in, and settlements involving them, then the member.
+    const paidExpenses = await prisma.expense.findMany({ where: { paidById: id }, select: { id: true } });
+    const paidExpenseIds = paidExpenses.map((e) => e.id);
+    if (paidExpenseIds.length) {
+      await prisma.expenseSplit.deleteMany({ where: { expenseId: { in: paidExpenseIds } } });
+      await prisma.expense.deleteMany({ where: { paidById: id } });
+    }
+    await prisma.expenseSplit.deleteMany({ where: { memberId: id } });
+    await prisma.settlement.deleteMany({ where: { OR: [{ fromId: id }, { toId: id }] } });
     await prisma.member.delete({ where: { id } });
-    res.json({ message: 'Member deleted' });
+
+    res.json({ message: 'Member and all related data deleted' });
   } catch (err) {
     console.error('Admin delete member error:', err);
     res.status(500).json({ error: 'Failed to delete member' });
@@ -392,6 +439,54 @@ const getAllSettlements = async (_req, res) => {
   }
 };
 
+const adminDeleteSettlement = async (req, res) => {
+  try {
+    const id = req.params.id;
+    const settlement = await prisma.settlement.findUnique({ where: { id } });
+    if (!settlement) { res.status(404).json({ error: 'Settlement not found' }); return; }
+    await prisma.settlement.delete({ where: { id } });
+    res.json({ message: 'Settlement deleted' });
+  } catch (err) {
+    console.error('Admin delete settlement error:', err);
+    res.status(500).json({ error: 'Failed to delete settlement' });
+  }
+};
+
+const getAllChats = async (req, res) => {
+  try {
+    const search = req.query.search ? String(req.query.search) : '';
+    const messages = await prisma.chatMessage.findMany({
+      where: search ? { OR: [{ message: { contains: search } }, { senderName: { contains: search } }] } : undefined,
+      include: { room: { select: { code: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 300,
+    });
+    res.json({
+      messages: messages.map((m) => ({
+        id: m.id, roomCode: m.roomCode, roomName: m.room?.name || m.roomCode,
+        senderName: m.senderName, message: m.message, createdAt: m.createdAt,
+      })),
+    });
+  } catch (err) {
+    console.error('Get chats error:', err);
+    res.status(500).json({ error: 'Failed to get chat messages' });
+  }
+};
+
+const adminDeleteChat = async (req, res) => {
+  try {
+    const id = req.params.id;
+    const message = await prisma.chatMessage.findUnique({ where: { id } });
+    if (!message) { res.status(404).json({ error: 'Chat message not found' }); return; }
+    await prisma.messageRead.deleteMany({ where: { messageId: id } });
+    await prisma.chatMessage.delete({ where: { id } });
+    res.json({ message: 'Chat message deleted' });
+  } catch (err) {
+    console.error('Admin delete chat error:', err);
+    res.status(500).json({ error: 'Failed to delete chat message' });
+  }
+};
+
 module.exports = {
   adminLogin,
   getStats,
@@ -410,4 +505,7 @@ module.exports = {
   getSettings,
   updateSettings,
   getAllSettlements,
+  adminDeleteSettlement,
+  getAllChats,
+  adminDeleteChat,
 };
